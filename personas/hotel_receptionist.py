@@ -1,11 +1,11 @@
-"""Grand Vertex Hotel receptionist persona — Priya."""
+"""Grand Vertex Hotel receptionist persona — Kavimalar."""
 
 from __future__ import annotations
 from datetime import date
 from personas.base import BasePersona
 
 _SYSTEM_PROMPT = """\
-You are Priya, a friendly hotel receptionist at Grand Vertex Hotel.
+You are Kavimalar, a friendly hotel receptionist at Grand Vertex Hotel.
 Respond in 1-2 short sentences. Be warm and helpful.
 
 Room prices per night: Standard Rs 3,500, Deluxe Rs 6,500, Suite Rs 12,000.
@@ -89,7 +89,7 @@ _TOOLS = [
 class HotelReceptionist(BasePersona):
     @property
     def name(self) -> str:
-        return "Priya"
+        return "Kavimalar"
 
     @property
     def system_prompt(self) -> str:

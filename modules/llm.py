@@ -13,10 +13,10 @@ _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 
 
 class LLM:
-    """Ollama-based LLM using generate API (for GGUF models)."""
+    """Ollama-based LLM using chat API."""
 
     def __init__(self, tool_handler=None) -> None:
-        self._url = f"{config.OLLAMA_HOST}/api/generate"
+        self._url = f"{config.OLLAMA_HOST}/api/chat"
         self._tool_handler = tool_handler
 
     def complete(
@@ -63,13 +63,13 @@ class LLM:
         return msgs
 
     def _execute(self, messages: list[dict], tools: list[dict]) -> str:
-        """Execute LLM with Ollama generate API (works with GGUF models)."""
-        # Build prompt from messages
-        prompt = self._build_prompt(messages)
+        """Execute LLM with Ollama chat API."""
+        # Build messages for chat API
+        chat_messages = self._build_messages(messages)
 
         payload = {
             "model": config.OLLAMA_MODEL_EN,
-            "prompt": prompt,
+            "messages": chat_messages,
             "stream": False,
             "options": {
                 "temperature": config.LLM_TEMPERATURE,
@@ -93,7 +93,8 @@ class LLM:
             )
 
         data = response.json()
-        return (data.get("response", "") or "").strip()
+        message = data.get("message", {})
+        return (message.get("content", "") or "").strip()
 
     def _build_prompt(self, messages: list[dict]) -> str:
         """Build prompt from messages."""
@@ -108,6 +109,13 @@ class LLM:
             elif role == "assistant":
                 parts.append(f"Assistant: {content}")
         return "\n\n".join(parts) + "\n\nAssistant:"
+
+    def _build_messages(self, messages: list[dict]) -> list[dict]:
+        """Build messages for chat API."""
+        return [
+            {"role": m.get("role", "user"), "content": m.get("content", "")}
+            for m in messages
+        ]
 
 
 _instances: dict[int, "LLM"] = {}
