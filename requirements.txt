@@ -1,0 +1,29 @@
+# Grand Vertex Hotel Voice AI - Requirements
+# Install: pip install -r requirements.txt
+
+# Core
+numpy>=1.24.0
+
+# Audio I/O
+sounddevice>=0.4.6
+soundfile>=0.12.1
+
+# STT - Whisper
+faster-whisper>=1.0.0
+
+# TTS - Kokoro
+kokoro-onnx>=1.0.0
+
+# LLM - Ollama
+ollama>=0.1.0
+requests>=2.31.0
+
+# Terminal UI
+colorama>=0.4.6
+
+# Optional: VAD
+webrtcvad>=2.0.10
+
+# Utilities
+tqdm>=4.66.0
+huggingface-hub>=0.20.0
