@@ -1,54 +1,39 @@
 """
-LLM client using Ollama.
-
-Main interface:
-  complete(messages, tools, lang) -> str          — blocking, full response
-  chat(messages, tools, lang) -> ([], generator)  — streaming sentences
+LLM client using Ollama generate API (compatible with GGUF models).
 """
 
-from __future__ import annotations
-
+import requests
 import json
 import re
-from typing import Any, Generator, Optional
-
-import ollama
+from typing import Generator
 
 import config
 
-# Sentence-splitting pattern
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 
 
 class LLM:
-    """Ollama-based LLM."""
+    """Ollama-based LLM using generate API (for GGUF models)."""
 
     def __init__(self, tool_handler=None) -> None:
-        self._client = ollama.Client(host=config.OLLAMA_HOST)
+        self._url = f"{config.OLLAMA_HOST}/api/generate"
         self._tool_handler = tool_handler
-
-    # ── Public API ─────────────────────────────────────────────────────────
 
     def complete(
         self,
         messages: list[dict],
-        tools: Optional[list[dict]] = None,
+        tools=None,
         lang: str = "en",
     ) -> str:
-        """Blocking call — returns full response string."""
         msgs = self._inject_lang(messages, lang)
         return self._execute(msgs, tools or [])
 
     def chat(
         self,
         messages: list[dict],
-        tools: Optional[list[dict]] = None,
+        tools=None,
         lang: str = "en",
     ) -> tuple[list[str], Generator[str, None, None]]:
-        """
-        Streaming call — returns ([], generator_of_sentences).
-        Caller iterates the generator; completed sentences are also stored in the list.
-        """
         collected: list[str] = []
         msgs = self._inject_lang(messages, lang)
 
@@ -63,13 +48,12 @@ class LLM:
 
         return collected, _gen()
 
-    # ── Internals ──────────────────────────────────────────────────────────
-
     @staticmethod
     def _inject_lang(messages: list[dict], lang: str) -> list[dict]:
-        """Ensure the system message contains an English-only instruction."""
-        msgs = [dict(m) for m in messages]  # shallow copy
-        english_note = "IMPORTANT: Always respond in English only."
+        msgs = [dict(m) for m in messages]
+        english_note = (
+            "IMPORTANT: Respond in English only. Keep replies short (1-2 sentences)."
+        )
         for m in msgs:
             if m.get("role") == "system":
                 if "English" not in m["content"]:
@@ -79,31 +63,52 @@ class LLM:
         return msgs
 
     def _execute(self, messages: list[dict], tools: list[dict]) -> str:
-        """
-        Execute LLM with Ollama using chat API.
-        """
-        # Build messages for chat API
-        chat_msgs = []
-        for m in messages:
-            role = m.get("role", "user")
-            content = m.get("content", "")
-            if role in ("system", "user", "assistant"):
-                chat_msgs.append({"role": role, "content": content})
+        """Execute LLM with Ollama generate API (works with GGUF models)."""
+        # Build prompt from messages
+        prompt = self._build_prompt(messages)
 
-        response = self._client.chat(
-            model=config.OLLAMA_MODEL_EN,
-            messages=chat_msgs,
-            options={
+        payload = {
+            "model": config.OLLAMA_MODEL_EN,
+            "prompt": prompt,
+            "stream": False,
+            "options": {
                 "temperature": config.LLM_TEMPERATURE,
                 "num_ctx": config.LLM_CTX,
                 "num_predict": config.LLM_MAX_TOKENS,
+                "top_p": 0.9,
+                "top_k": 40,
+                "repeat_penalty": 1.1,
             },
+        }
+
+        response = requests.post(
+            self._url,
+            json=payload,
+            timeout=config.OLLAMA_TIMEOUT,
         )
 
-        return (response.message.content or "").strip()
+        if response.status_code != 200:
+            raise RuntimeError(
+                f'"{config.OLLAMA_MODEL_EN}" failed (status {response.status_code}): {response.text[:200]}'
+            )
 
+        data = response.json()
+        return (data.get("response", "") or "").strip()
 
-# ── Singletons ──────────────────────────────────────────────────────────────
+    def _build_prompt(self, messages: list[dict]) -> str:
+        """Build prompt from messages."""
+        parts = []
+        for m in messages:
+            role = m.get("role", "user")
+            content = m.get("content", "")
+            if role == "system":
+                parts.append(f"System: {content}")
+            elif role == "user":
+                parts.append(f"User: {content}")
+            elif role == "assistant":
+                parts.append(f"Assistant: {content}")
+        return "\n\n".join(parts) + "\n\nAssistant:"
+
 
 _instances: dict[int, "LLM"] = {}
 

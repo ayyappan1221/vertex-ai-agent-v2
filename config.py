@@ -69,7 +69,7 @@ def _whisper_device():
 WHISPER_DEVICE, WHISPER_COMPUTE = _whisper_device()
 
 # ── Ollama (LLM) ────────────────────────────────────────────────────────────
-OLLAMA_MODEL_EN = "deepseek-coder:6.7b"  # Use deepseek-coder (works with older Ollama)
+OLLAMA_MODEL_EN = "tamil-llama:latest"
 OLLAMA_HOST = "http://localhost:11434"
 OLLAMA_TIMEOUT = 120
 LLM_TEMPERATURE = 0.1
